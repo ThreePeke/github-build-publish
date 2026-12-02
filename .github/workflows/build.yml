@@ -1,0 +1,53 @@
+name: Build static site on push
+
+on: 
+  push:
+    branches:
+      - master
+
+env:
+  BUILD_OUTPUT: <your build output directory>
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v6
+      with:
+        path: source
+
+    - name: Select Node version
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: source/package-lock.json
+      
+    - name: Build Project
+      working-directory: source
+      run: |
+        npm ci
+        npm run build
+    
+    - name: Checkout publish branch
+      uses: actions/checkout@v6
+      with:
+        ref: publish
+        path: publish
+    
+    - name: Replace publish contents
+      run: |
+        find publish -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+        cp -R "$BUILD_OUTPUT"/. publish/
+    
+    - name: Commit built site
+      uses: stefanzweifel/git-auto-commit-action@v7
+      with:
+        repository: publish
+        branch: publish
+        commit_message: "build: update deployed site"
